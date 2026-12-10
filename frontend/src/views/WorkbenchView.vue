@@ -33,6 +33,9 @@
       </ul>
     </details>
 
+    <CycleScopePanel v-if="meta.key === 'imports' || meta.key === 'cycled'" :module-key="meta.key" />
+    <VerificationInbox v-if="meta.key === 'split'" />
+
     <div class="stat-row">
       <article v-for="item in stats" :key="item.label" class="stat-card">
         <span class="stat-label">{{ item.label }}</span>
@@ -112,7 +115,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import {
   createEntry,
@@ -127,6 +130,9 @@ import {
 } from '@/api/local-service'
 import { domainFor } from '@/domain'
 import { listRows } from '@/data/local-store'
+import { onDataChange } from '@/data/bus'
+import CycleScopePanel from '@/components/CycleScopePanel.vue'
+import VerificationInbox from '@/components/VerificationInbox.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -297,5 +303,16 @@ async function reload() {
   }
 }
 
-onMounted(reload)
+let offDataChange: (() => void) | null = null
+onMounted(() => {
+  void reload()
+  // 其他标签撤回边/登记新边，或本页载入分组数据后，通用表格也要同步刷新
+  offDataChange = onDataChange(() => {
+    void reload()
+  })
+})
+
+onUnmounted(() => {
+  offDataChange?.()
+})
 </script>

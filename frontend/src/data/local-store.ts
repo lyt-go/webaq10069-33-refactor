@@ -8,8 +8,11 @@ function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
+const FALLBACK_ROWS: Record<string, EntryRow[]> = clone(SEED_ROWS)
+
+/** 每次都从 localStorage 读最新值：多个标签共享同一存储，撤回/新增要立刻可见。 */
 function readStorage(): Record<string, EntryRow[]> {
-  const fallback = clone(SEED_ROWS)
+  const fallback = clone(FALLBACK_ROWS)
   if (typeof window === 'undefined' || !window.localStorage) {
     return fallback
   }
@@ -27,13 +30,8 @@ function readStorage(): Record<string, EntryRow[]> {
   }
 }
 
-let cache: Record<string, EntryRow[]> | null = null
-
 export function allRows(): Record<string, EntryRow[]> {
-  if (cache === null) {
-    cache = readStorage()
-  }
-  return cache
+  return readStorage()
 }
 
 export function listRows(key: string): EntryRow[] {
@@ -41,8 +39,8 @@ export function listRows(key: string): EntryRow[] {
 }
 
 export function saveRows(key: string, rows: EntryRow[]): void {
-  const next = { ...allRows(), [key]: rows }
-  cache = next
+  const current = readStorage()
+  const next = { ...current, [key]: rows }
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
   }
